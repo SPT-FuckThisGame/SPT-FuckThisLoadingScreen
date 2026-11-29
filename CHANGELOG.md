@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.2.0
+
+### Added
+
+- **Cap Job Scheduler Budget** (Raid, on by default). While a raid runs (not while
+  it loads), lowers EFT's job scheduler budget (`JobScheduler.FrameTicks`) to the
+  **Job Scheduler Budget** (default 1 ms per frame), so the scheduler makes about
+  one pass over its queue per frame. Without it, while a spawning bot's bundles
+  load, EFT spends up to the whole frame budget per frame (measured up to 8 ms at a
+  120 FPS limit), mostly re-checking whether the load has finished. EFT's value is
+  restored when the raid ends, the option is turned off or the plugin stops; a value
+  EFT writes itself (frame-limit change) is kept as the one to restore.
+
+  Measured with the window log below, two Customs raids on a Fika host at a 120 FPS
+  limit, in-raid spawn waves only (loading-screen windows excluded):
+
+  | | Cap off (11 waves) | Cap on (4 waves) |
+  | --- | --- | --- |
+  | Scheduler ms per frame (avg / p95) | 3.4–8.6 / 7–8 | 0.2–0.4 / 1.0–1.4 |
+  | Frame time rise during the wave (median) | +9.5 ms (8–15 → 17–22 ms) | +1.0 ms |
+  | Worst single frame (bot creation) | 7–25 ms | 9–17 ms |
+  | Wave length | 0.2–2.3 s | 1.2–3.3 s |
+
+  Bots finish loading over more frames, about a second later. The bot-creation
+  frame itself is not shortened.
+- **Cache Missing Bot Debug Data** (Raid, on by default). `DebugBotData.Instance`
+  never remembers that its developer file `DebugBotData.txt` is absent, so every
+  bot hostility check looked for the file on disk (1–3 ms per bot spawn in the same
+  traces). FTLS now checks once per game session; with the file absent, `Load`
+  returns the same null as before.
+- **Job scheduler window log** (Debug / Logging). Each window in which EFT's job
+  scheduler is busy (a bot or item bundle load) is summarised in one `[debug]` line:
+  cap on/off/mixed, length, scheduler ms per frame (avg, p95, max) and frame time
+  inside the window against the 120 quiet frames before it. Use it to compare spawn waves with
+  **Cap Job Scheduler Budget** off and on.
+
 ## 1.1.1
 
 ### Fixed

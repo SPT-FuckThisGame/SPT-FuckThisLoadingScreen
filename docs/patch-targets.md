@@ -35,6 +35,26 @@ Reduces the fixed 500 ms initial batch waits in the bot profile loader to 1 ms.
 - Transpiler rewrites the `Task.Delay(int)` call in the state machine. Labels on `CodeInstruction` are preserved.
 - Counters: `BotPreloadDelaysReduced`, `BotPreloadDelayNominalSavedMs` (see CHANGELOG 1.1.0).
 
+## Raid job scheduler budget (`RaidJobBudget`)
+
+Caps EFT's job scheduler continuation budget while a raid runs. No Harmony patch; the value is written once per change from `Plugin.Update`. Verified 2026-11-29 on 0.16.9.40743.
+
+- Reflects `Diz.Jobs.JobScheduler.FrameTicks` (public `long` get/set; EFT's loop budget is `FrameTicks / 2`), `Comfort.Common.Singleton<Diz.Jobs.JobScheduler>.Instantiated`/`Instance`.
+- Raid gate: `EFT.InGameStatus.InRaid` (static `bool`, set in `TarkovApplication.GamePrepare`, cleared in `OnGameEnd`) and `Singleton<EFT.GameWorld>.Instantiated`, excluding the FTLS loading run (`LoadingPolicy.IsLoading`, ends at `ClientMetricsEvents.SetGameStarted`).
+- EFT rewrites `FrameTicks` in `JobScheduler.SetTargetFrameRate` (from `GraphicsSettingsController.ChangeFramerate`); the rewritten value becomes the one restored.
+
+## Bot debug data cache (`BotDebugDataCache`)
+
+| Target | Members | Kinds | Feature |
+| --- | --- | --- | --- |
+| `DebugBotData` | `Load` (static, 0 params, returns `DebugBotData`) | prefix (`LoadPrefix`, `Priority.Last`, skipping) | Probe `DebugBotData.txt` once per process; skip `Load` while it is absent (native result: null) |
+
+## Job scheduler window log (`SchedulerWindowLog`)
+
+| Target | Members | Kinds | Feature |
+| --- | --- | --- | --- |
+| `Diz.Jobs.JobScheduler` | `LateUpdate` (0 params) | prefix (`Priority.First`), postfix (`Priority.Last`) | Times the per-frame continuation run; one summary line per busy window under Debug / Logging |
+
 ## Audio (`PolicyHooks`, `AudioTranspiler`)
 
 | Target | Members | Kinds | Feature |

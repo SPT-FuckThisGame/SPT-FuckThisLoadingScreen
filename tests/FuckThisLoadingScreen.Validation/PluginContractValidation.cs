@@ -43,6 +43,9 @@ internal static class PluginContractValidation
         ["Mip Streaming|Streaming Budget Override"] = "5. Mip Streaming",
         ["Mip Streaming|Measure Streaming Budget"] = "5. Mip Streaming",
         ["Mip Streaming|Apply Measured Budget"] = "5. Mip Streaming",
+        ["Raid|Cap Job Scheduler Budget"] = "6. Raid",
+        ["Raid|Job Scheduler Budget"] = "6. Raid",
+        ["Raid|Cache Missing Bot Debug Data"] = "6. Raid",
     };
 
     internal static void Run(Action<bool, string> check, string project)

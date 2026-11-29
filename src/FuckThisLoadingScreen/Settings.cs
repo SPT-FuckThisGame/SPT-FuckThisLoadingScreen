@@ -14,6 +14,7 @@ namespace FuckThisLoadingScreen
         private const string ScenesCategory = "3. Scenes";
         private const string AudioCategory = "4. Audio";
         private const string MipStreamingCategory = "5. Mip Streaming";
+        private const string RaidCategory = "6. Raid";
         private const string DebugCategory = "9. Debug";
 
         private const string MeasureInstructions = "Enable mip streaming in EFT graphics settings, load Streets (the heaviest map), press Measure and look and move around for 60 s, " +
@@ -43,6 +44,10 @@ namespace FuckThisLoadingScreen
         internal static ConfigEntry<int> StreamingBudgetOverride;
         internal static ConfigEntry<bool> MeasureStreamingBudget;
         internal static ConfigEntry<bool> ApplyMeasuredBudget;
+
+        internal static ConfigEntry<bool> CapJobSchedulerBudget;
+        internal static ConfigEntry<float> JobSchedulerBudget;
+        internal static ConfigEntry<bool> CacheMissingBotDebugData;
 
         internal static ConfigEntry<bool> DebugLogging;
         internal static ConfigEntry<bool> WriteLoadingReports;
@@ -160,6 +165,20 @@ namespace FuckThisLoadingScreen
                 Describe(MipStreamingCategory, "Apply measured budget", 20,
                     "Sets Streaming budget override to the recommendation of the last finished measurement. Needs a finished measurement.",
                     drawer: DrawApplyButton));
+
+            CapJobSchedulerBudget = config.Bind("Raid", "Cap Job Scheduler Budget", true,
+                Describe(RaidCategory, "Cap job scheduler budget", 100,
+                    "While a raid runs (not while it loads), limit EFT's job scheduler to about one pass over its queue per frame within the budget below. " +
+                    "EFT otherwise re-runs the queue for up to half a frame (4 ms at a 120 FPS limit) while a bot's bundles load, mostly re-checking whether " +
+                    "the load has finished. Bots and items then finish loading over more frames. Off restores EFT's budget. Applies immediately."));
+            JobSchedulerBudget = config.Bind("Raid", "Job Scheduler Budget", 1f,
+                Describe(RaidCategory, "Job scheduler budget (ms)", 90,
+                    "Per-frame time EFT's job scheduler may spend while the cap is on. A job that is already running is not interrupted. Applies immediately.",
+                    new AcceptableValueRange<float>(0.25f, 4f)));
+            CacheMissingBotDebugData = config.Bind("Raid", "Cache Missing Bot Debug Data", true,
+                Describe(RaidCategory, "Cache missing bot debug data", 80,
+                    "EFT looks for its developer file DebugBotData.txt on disk every time it checks bot hostility, because it never remembers that the file " +
+                    "is missing (1-3 ms per bot spawn). Check once per game session instead. Off restores the per-call check. Applies immediately."));
 
             DebugLogging = config.Bind("Debug", "Logging", false,
                 Describe(DebugCategory, "Debug logging", 100,

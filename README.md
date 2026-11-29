@@ -1,10 +1,11 @@
 # FuckThisLoadingScreen
 
-**FTLS** reduces avoidable work and waiting during raid loading in SPT 4.1.
-It is an independent BepInEx client mod. Every optimization has a configuration
-switch, so you can compare it with the native loading path.
+**FTLS** reduces avoidable work and waiting during raid loading in SPT 4.1, plus
+two in-raid fixes for bot-spawn stutter. It is an independent BepInEx client mod.
+Every optimization has a configuration switch, so you can compare it with the
+native path.
 
-Current version: **1.1.1**. Version history and per-release details are in
+Current version: **1.2.0**. Version history and per-release details are in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Compatibility
@@ -64,6 +65,13 @@ To uninstall, remove its plugin directory and restart the game.
   index in the background once after install or a game update.
 - **Experimental (off by default):** Retain Unused Streamed Mips. Details,
   measurements and caveats are in [CHANGELOG.md](CHANGELOG.md).
+- **Bot spawns in raid:**
+  - *Cap Job Scheduler Budget* limits EFT's job scheduler while a
+    raid runs. While a spawning bot's bundles load, EFT otherwise spends up to half
+    a frame (4 ms at a 120 FPS limit) per frame for seconds, mostly re-checking
+    whether the load has finished.
+  - *Cache Missing Bot Debug Data* stops EFT from looking for its developer file
+    `DebugBotData.txt` on disk on every bot hostility check (1-3 ms per spawn).
 
 ## Defaults and comparisons
 
@@ -91,6 +99,9 @@ Experimental options are off by default. Settings are grouped into numbered BepI
 | Mip Streaming / Streaming Budget Override | 0 | MiB. 0 keeps EFT's per-map budget; above 0 replaces it (higher or lower) on every map; needs Account For Nonstreaming Textures; applies within 500 ms |
 | Mip Streaming / Measure Streaming Budget | button | "Measure streaming budget (60 s)" samples this GPU in a raid and shows a recommendation in the menu |
 | Mip Streaming / Apply Measured Budget | button | Sets Streaming Budget Override to the last recommendation |
+| Raid / Cap Job Scheduler Budget | true | false restores EFT's budget; true limits EFT's job scheduler to about one pass per frame within the budget while a raid runs (not while it loads); applies immediately |
+| Raid / Job Scheduler Budget | 1.0 | ms per frame while the cap is on; range: 0.25–4 |
+| Raid / Cache Missing Bot Debug Data | true | false restores EFT's per-call `DebugBotData.txt` check; applies immediately |
 | Experimental / Retain Unused Streamed Mips | false | true enables the unmeasured caching candidate; restart required |
 | Scenes / Bounded As-Ready Scene Activation | true | false retains native scheduling when parallel mode is off |
 | Scenes / Scene In-Flight Limit | 2 | Range: 1–4 |
@@ -191,7 +202,9 @@ are moved into these folders once, and the old folder is removed if it is empty.
 ## Logging
 
 FTLS normally writes one initialisation line plus warnings and errors. Enable
-**Debug / Logging** to add `[debug]` lines with progress and counters. Report
+**Debug / Logging** to add `[debug]` lines with progress and counters, including
+one line per busy job-scheduler window (bot or item loading in a raid) for comparing
+**Raid / Cap Job Scheduler Budget** off and on. Report
 files are still controlled by **Debug / Write Loading Reports**.
 
 ## Fika

@@ -31,8 +31,9 @@ Defined in `src/FuckThisLoadingScreen/Plugin.cs` (config binding) and `src/FuckT
   - Audio | Larger Reader Batches, Reader Batch Size
   - Memory | Non-Collecting Diagnostic Measurements
   - Scenes | Bounded As-Ready Scene Activation, Scene In-Flight Limit
+  - Raid | Cap Job Scheduler Budget, Job Scheduler Budget, Cache Missing Bot Debug Data
 - `LoadingPriority` enum values (persisted through Integration Priority): `Native`, `Normal`, `High`.
-- Display categories (`ConfigurationManagerAttributes.Category`) are display metadata and may change; the keys above may not. Current categories: "1. General", "2. Loading", "3. Scenes", "4. Audio", "5. Mip Streaming" (all Mip Streaming keys), "9. Debug" (advanced: Debug, Experimental, Memory diagnostics).
+- Display categories (`ConfigurationManagerAttributes.Category`) are display metadata and may change; the keys above may not. Current categories: "1. General", "2. Loading", "3. Scenes", "4. Audio", "5. Mip Streaming" (all Mip Streaming keys), "6. Raid" (all Raid keys), "9. Debug" (advanced: Debug, Experimental, Memory diagnostics).
 - Runtime data (moved from `BepInEx/FuckThisLoadingScreen/` on first start, see `ModPaths`):
   - loading reports (TXT/CSV) → `BepInEx/config/FuckThisLoadingScreen/captures/loading-reports/`
   - hideout research → `BepInEx/config/FuckThisLoadingScreen/captures/hideout-research/`

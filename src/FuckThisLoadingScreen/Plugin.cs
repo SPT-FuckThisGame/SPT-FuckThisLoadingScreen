@@ -23,7 +23,8 @@ namespace FuckThisLoadingScreen
         internal static ManualLogSource Log;
         private static readonly LogRateLimiter Limiter = new LogRateLimiter(2000);
         private Harmony _harmony;
-        private Harmony _botPreloadHarmony;
+        private Harmony _botPreloadHarmony, _botDebugDataHarmony, _schedulerLogHarmony;
+        private bool _jobBudgetPumpFailed;
         private LoadingPolicy _policy;
         private HideoutResearch _hideoutResearch;
         private Harmony _hideoutHarmony;
@@ -96,6 +97,9 @@ namespace FuckThisLoadingScreen
                 BoundedScenes.Install(_harmony, Find);
                 PolicyHooks.Policy = _policy; // Arm only once every guarded patch has succeeded.
                 StartBotPreloadDelayFix();
+                TryStart("Bot debug data cache", StartBotDebugDataCache, StopBotDebugDataCache);
+                TryStart("Raid job scheduler budget", () => RaidJobBudget.Active = RaidJobBudget.Bind(Find, new Guid(SupportedModuleId)), StopRaidJobBudget);
+                TryStart("Job scheduler window log", StartSchedulerWindowLog, StopSchedulerWindowLog);
                 LogDebug("Armed; native comparison modes retained. Options are frozen per attempt. " + ReadOptions());
                 TryStart("Texture-worker teardown fix", StartTextureWorkerFix, StopTextureWorkerFix);
                 if (Settings.Enabled.Value && fixDecalResults)
@@ -253,6 +257,60 @@ namespace FuckThisLoadingScreen
                 Logger.LogWarning("Bot profile preload delay remains native: " + error.Message);
             }
         }
+        private void StartBotDebugDataCache()
+        {
+            _botDebugDataHarmony = new Harmony(PluginInfo.Guid + ".bot-debug-data");
+            BotDebugDataCache.Enabled = () => Settings.Enabled.Value && Settings.CacheMissingBotDebugData.Value;
+            BotDebugDataCache.Install(_botDebugDataHarmony, Find, new Guid(SupportedModuleId));
+        }
+        private void StopBotDebugDataCache()
+        {
+            _botDebugDataHarmony?.UnpatchSelf();
+            _botDebugDataHarmony = null;
+            BotDebugDataCache.Reset();
+        }
+        private void StartSchedulerWindowLog()
+        {
+            _schedulerLogHarmony = new Harmony(PluginInfo.Guid + ".scheduler-log");
+            SchedulerWindowLog.Active = new SchedulerWindowLog();
+            SchedulerWindowLog.Enabled = () => Settings.DebugLogging.Value;
+            SchedulerWindowLog.Write = LogDebug;
+            SchedulerWindowLog.Install(_schedulerLogHarmony, Find, new Guid(SupportedModuleId));
+        }
+        private void StopSchedulerWindowLog()
+        {
+            _schedulerLogHarmony?.UnpatchSelf();
+            _schedulerLogHarmony = null;
+            SchedulerWindowLog.Active = null;
+            SchedulerWindowLog.Enabled = null;
+            SchedulerWindowLog.Write = null;
+        }
+        /// <summary>Applies or removes the in-raid scheduler cap; a failure restores EFT's budget and turns the feature off.</summary>
+        private void PumpRaidJobBudget()
+        {
+            RaidJobBudget budget = RaidJobBudget.Active;
+            if (budget == null || _jobBudgetPumpFailed)
+                return;
+            try
+            {
+                bool wanted = Settings.Enabled.Value && Settings.CapJobSchedulerBudget.Value && budget.InRaid() && !(_policy?.IsLoading ?? false);
+                budget.Pump(wanted, RaidJobBudget.TicksForBudget(Settings.JobSchedulerBudget.Value));
+            }
+            catch (Exception error)
+            {
+                _jobBudgetPumpFailed = true;
+                Logger.LogError("Raid job scheduler budget stopped after an error: " + error);
+                StopRaidJobBudget();
+            }
+        }
+        private static void StopRaidJobBudget()
+        {
+            RaidJobBudget budget = RaidJobBudget.Active;
+            RaidJobBudget.Active = null;
+            try
+            { budget?.Restore(); }
+            catch (Exception error) { Log.LogError("Raid job scheduler budget could not be restored: " + error); }
+        }
         internal static void InstallLootBundlePriority(Harmony target, Func<string, Type> find)
         {
             Type game = find("EFT.BaseLocalGame`1").MakeGenericType(find("EFT.EftGamePlayerOwner"));
@@ -298,6 +356,7 @@ namespace FuckThisLoadingScreen
         private void Update()
         {
             _policy?.Pump();
+            PumpRaidJobBudget();
             try
             { if (!_mipBudgetPumpFailed) MipBudgetAccounting.Active?.Pump(); }
             catch (Exception error)
@@ -465,6 +524,9 @@ namespace FuckThisLoadingScreen
         {
             _botPreloadHarmony?.UnpatchSelf();
             _botPreloadHarmony = null;
+            StopBotDebugDataCache();
+            StopRaidJobBudget();
+            StopSchedulerWindowLog();
             StopMipResidencyPolicy();
             IconMipLifetime.WhenDrained(StopMipBudgetAccounting);
             if (_iconMipHarmony != null)
