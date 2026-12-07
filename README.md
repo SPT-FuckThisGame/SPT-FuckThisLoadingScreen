@@ -5,7 +5,7 @@ two in-raid fixes for bot-spawn stutter. It is an independent BepInEx client mod
 Every optimization has a configuration switch, so you can compare it with the
 native path.
 
-Current version: **1.2.0**. Version history and per-release details are in
+Current version: **1.3.0**. Version history and per-release details are in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Compatibility
@@ -16,6 +16,16 @@ Current version: **1.2.0**. Version history and per-release details are in
 - The optimization plugin checks the EFT module identity and required method
   shapes before applying patches. An unsupported client disables its patches
   and logs the reason. Do not assume compatibility with other client builds.
+- **ODT-EngineFixes:** in EngineFixes, turn off
+  `3. Graphics, Textures, and Raid Fixes` → `Fix and modernize Texture MipStreaming`.
+  Both mods manage the texture streaming budget, item icon budgets and decal
+  texture streaming. With both on, the streaming budget ends up far too large
+  (around 14 GB on Streets), FTLS stops managing it, and texture quality is
+  applied twice (blurrier textures). Turning that setting off also turns off
+  EngineFixes' own streaming extras (held-weapon texture pinning, upscaler mip
+  bias, its native streaming distance fix); the rest of EngineFixes is
+  unaffected. Found by reading both mods' code (EngineFixes 0.21.4), not yet
+  reproduced in a raid.
 
 This is a client mod; there is no server component.
 

@@ -24,6 +24,8 @@ namespace FuckThisLoadingScreen
         private static readonly LogRateLimiter Limiter = new LogRateLimiter(2000);
         private Harmony _harmony;
         private Harmony _botPreloadHarmony, _botDebugDataHarmony, _schedulerLogHarmony;
+        private Harmony _backgroundClipHarmony;
+        private Harmony _weaponPreloadHarmony;
         private bool _jobBudgetPumpFailed;
         private LoadingPolicy _policy;
         private HideoutResearch _hideoutResearch;
@@ -49,6 +51,8 @@ namespace FuckThisLoadingScreen
             bool fixIconMips = Settings.ReleaseIconMipRequests.Value;
             bool fixMipBudget = Settings.AccountForNonstreamingTextures.Value;
             bool markStreamable = Settings.MarkItemTexturesStreamable.Value;
+            bool loadClipsInBackground = Settings.LoadClipsInBackground.Value;
+            bool preloadWeaponSounds = Settings.PreloadWeaponSounds.Value;
             bool retainMips = Settings.RetainUnusedStreamedMips.Value;
             try
             {
@@ -116,6 +120,9 @@ namespace FuckThisLoadingScreen
                     TryStart("Unused-mip retention", StartMipResidencyPolicy, StopMipResidencyPolicy);
                 if (Settings.Enabled.Value)
                     TryStart("Texture quality with streaming", StartTextureQualityWithStreaming, StopTextureQualityWithStreaming);
+                if (Settings.Enabled.Value && loadClipsInBackground
+                    && TryStart("Background clip loading", StartBackgroundClipLoading, StopBackgroundClipLoading) && preloadWeaponSounds)
+                    TryStart("Weapon sound preload", StartWeaponSoundPreload, StopWeaponSoundPreload);
                 if (Settings.Enabled.Value && markStreamable)
                 {
                     if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(FikaHeadlessGuid))
@@ -356,6 +363,8 @@ namespace FuckThisLoadingScreen
         private void Update()
         {
             _policy?.Pump();
+            BackgroundClipLoading.Pump(Settings.DebugLogging.Value, Time.realtimeSinceStartupAsDouble * 1000);
+            WeaponSoundPreload.Pump(Settings.DebugLogging.Value, Time.realtimeSinceStartupAsDouble * 1000);
             PumpRaidJobBudget();
             try
             { if (!_mipBudgetPumpFailed) MipBudgetAccounting.Active?.Pump(); }
@@ -452,6 +461,36 @@ namespace FuckThisLoadingScreen
             TextureQualityWithStreaming.Enabled = null;
             TextureQualityWithStreaming.Log = null;
         }
+        private void StartBackgroundClipLoading()
+        {
+            _backgroundClipHarmony = new Harmony(PluginInfo.Guid + ".background-clip-loading");
+            BackgroundClipLoading.Summary = LogDebug;
+            BackgroundClipLoading.Sample = text => LogDebugLimited("clip-load-sample", text);
+            BackgroundClipLoading.Error = text => Logger.LogError(text);
+            BackgroundClipLoading.Install(_backgroundClipHarmony);
+            LogDebug("Background clip loading armed: unloaded audio clips are flagged for background loading when they are played.");
+        }
+        private void StopBackgroundClipLoading()
+        {
+            _backgroundClipHarmony?.UnpatchSelf();
+            _backgroundClipHarmony = null;
+            BackgroundClipLoading.Reset();
+        }
+        private void StartWeaponSoundPreload()
+        {
+            _weaponPreloadHarmony = new Harmony(PluginInfo.Guid + ".weapon-sound-preload");
+            WeaponSoundPreload.Summary = LogDebug;
+            WeaponSoundPreload.Sample = text => LogDebugLimited("weapon-sound-preload", text);
+            WeaponSoundPreload.Error = text => Logger.LogError(text);
+            WeaponSoundPreload.Install(_weaponPreloadHarmony, Find, new Guid(SupportedModuleId));
+            LogDebug("Weapon sound preload armed: a weapon's clips are queued for background loading when its sound player is initialised.");
+        }
+        private void StopWeaponSoundPreload()
+        {
+            _weaponPreloadHarmony?.UnpatchSelf();
+            _weaponPreloadHarmony = null;
+            WeaponSoundPreload.Reset();
+        }
         private void StartStreamingBundlePatch()
         {
             _bundlePatchHarmony = new Harmony(PluginInfo.Guid + ".streaming-bundle-patch");
@@ -525,6 +564,8 @@ namespace FuckThisLoadingScreen
             _botPreloadHarmony?.UnpatchSelf();
             _botPreloadHarmony = null;
             StopBotDebugDataCache();
+            StopWeaponSoundPreload();
+            StopBackgroundClipLoading();
             StopRaidJobBudget();
             StopSchedulerWindowLog();
             StopMipResidencyPolicy();

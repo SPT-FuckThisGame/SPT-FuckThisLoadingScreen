@@ -28,7 +28,7 @@ Defined in `src/FuckThisLoadingScreen/Plugin.cs` (config binding) and `src/FuckT
   - Loading | Stop Texture Worker Before Teardown, Integration Priority, Extend Priority Through Loot Bundles, Reduce Bot Profile Preload Delay, Loading Frame Cap Override, Loading Frame Limit, Scoped Spawn Zone Lookup, Skip Built-In Scene Bundle Probes
   - Mip Streaming | Synchronize Decal Results, Resync Decal Texture Arrays, Release Icon Mip Requests, Account For Nonstreaming Textures, Apply Texture Quality With Streaming, Mark Item Textures Streamable, Streaming Budget Override, Measure Streaming Budget, Apply Measured Budget
   - Experimental | Retain Unused Streamed Mips, Parallel Scene Loading
-  - Audio | Larger Reader Batches, Reader Batch Size
+  - Audio | Larger Reader Batches, Reader Batch Size, Background Clip Loading, Preload Weapon Sounds
   - Memory | Non-Collecting Diagnostic Measurements
   - Scenes | Bounded As-Ready Scene Activation, Scene In-Flight Limit
   - Raid | Cap Job Scheduler Budget, Job Scheduler Budget, Cache Missing Bot Debug Data

@@ -61,6 +61,46 @@ Caps EFT's job scheduler continuation budget while a raid runs. No Harmony patch
 | --- | --- | --- | --- |
 | `Audio.SpatialSystem.AudioBakeDataReader` | `get_HasReachedMaxIterationsPerFrame` (0 params) | transpiler (`AudioTranspiler`) | Larger reader batches; the batch size is read from `PolicyHooks.EffectiveAudioBatchSize` |
 
+## Background clip loading (`BackgroundClipLoading`)
+
+Writes the native `loadInBackground` flag of an audio clip right before it is played, so a load that the play triggers is asynchronous. Managed signatures verified against EFT 0.16.9.40743 / Unity 2022.3.43f1 (`UnityEngine.AudioModule`, `UnityEngine.CoreModule`) by decompilation; native offsets from `UnityPlayer.dll` with PDB symbols (KB `unityplayer-native/audioclip-lazy-load-blocks-play.md`).
+
+| Target | Members | Kinds | Reached from |
+| --- | --- | --- | --- |
+| `UnityEngine.AudioSource` | `Play(double)` (private extern instance, `InternalCall`) | prefix (`PlayPrefix`, default priority, non-skipping) | `PlayScheduled(double)`, `PlayDelayed(float)` |
+| `UnityEngine.AudioSource` | `PlayHelper(AudioSource, ulong)` (private static extern, `InternalCall`) | prefix (`PlayHelperPrefix`) | `Play()`, `Play(ulong)`, `PlayClipAtPoint` (via `audioSource.Play()`) |
+| `UnityEngine.AudioSource` | `PlayOneShotHelper(AudioSource, AudioClip, float)` (private static extern, `InternalCall`) | prefix (`PlayOneShotPrefix`) | both `PlayOneShot` overloads |
+
+- Why these hooks: they are the only managed entry points into `AudioSource::Play`, where Unity calls `SampleClip::LoadAudioData` synchronously when the clip's load state is 0 (Unloaded). A prefix runs after the clip is known and before that call. HarmonyX patches icalls through `NativeDetourMethodPatcher` (KB `modding-platform/harmonyx-patching-behaviour-on-eft-mono.md`), and a native detour is not affected by managed inlining. Plays run at most a few hundred times per second, so the per-play cost is the point: the prefixes only read the clip's `m_CachedPtr` and two native bytes. `__runOriginal` is honoured: when an earlier prefix skipped the play nothing is done.
+- Reflected: `UnityEngine.Object.m_CachedPtr` (`IntPtr`, private instance field, `AccessTools.FieldRefAccess<UnityEngine.Object, IntPtr>`); `AudioSource.clip` (extern getter, used for the two `AudioSource` hooks); `AudioClip.loadInBackground`, `AudioClip.preloadAudioData` (extern getters, one-time layout and write cross-checks); in debug mode also `AudioClip.loadState`, `name`, `length`, `channels`, `frequency`.
+- Native layout of the clip object (Unity `SampleClip`, reached through `m_CachedPtr`), from `UnityPlayer.dll` in this build:
+  - `+0x5d`: `loadInBackground` (`AudioClip_Get_Custom_PropLoadInBackground` 0x1d7260). `SampleClip::CalculateFMODMode` (0xbd4b00) adds `FMOD_NONBLOCKING` (0x10000) when it is set.
+  - `+0x5c`: `preloadAudioData` (0x1d7120); read only, for the layout cross-check.
+  - `+0x44`: tracked-music marker. When non-zero `CalculateFMODMode` ignores `+0x5d` (warns, blocks), so those clips are skipped.
+- Eligible clip: `m_CachedPtr != 0`, `+0x44 == 0`, `+0x5d == 0`; the byte is then set to 1. The flag only affects loads that start afterwards; a clip that is already loaded or loading keeps its mode until its data is loaded again.
+- Self-check: on the first clip, the managed `loadInBackground` and `preloadAudioData` must agree with raw reads at `+0x5d` and `+0x5c`, and after the first write `loadInBackground` must read `true`; otherwise the feature restores the byte, logs one error and stays off. In the Unity 2022.3.43f1 *Editor* the layout does not match (`+0x5d` reads non-zero while `loadInBackground` is `false`), so the validation harness only checks the consistency of both outcomes.
+- Not done: no bulk flagging (for example `Resources.FindObjectsOfTypeAll<AudioClip>()` at raid start). It would allocate an array of every clip and walk all of them, a hitch of its own, and the hooks already flag a clip before its first play.
+- Not covered: clips loaded by native code without a managed play (`playOnAwake` sources, `AudioClip.LoadAudioData()` called from script) keep their asset setting.
+- Debug (Debug / Logging only): counters of flagged clips, plays per hook and plays at load state `Unloaded`/`Loading`; a summary line at most every 10 s while plays happen, and one rate-limited sample (clip name, length, channels, frequency, `loadInBackground`) per 2 s.
+- UNVERIFIED in game: that the three prefixes fire in the player, and that Unity defers a play of a clip that is still loading in the background until the load finishes (not traced natively). The debug summary shows the per-hook play counts and how many plays met an `Unloaded`/`Loading` clip.
+
+## Weapon sound preload (`WeaponSoundPreload`)
+
+Queues the background load of every clip of a weapon when its sound player is initialised. Verified by decompilation against EFT 0.16.9.40743 (module `cc2d80b0-6d5b-4cb1-a581-6d2cc901d4c7`, pinned through `SupportedModuleId`). Depends on `BackgroundClipLoading` (see above): a clip is loaded only when `BackgroundClipLoading.Prepare` accepted it, which means the native flag is set and its layout self-check passed. `AudioSource::Play` reaches the same native `SampleClip::LoadAudioData` that `AudioClip.LoadAudioData()` calls, so with the flag set the explicit load behaves like the first play would. Without the flag it would be synchronous, so nothing is loaded then.
+
+| Target | Members | Kinds | Feature |
+| --- | --- | --- | --- |
+| `WeaponSoundPlayer` (global namespace, token `06003F46`, public override of `BaseSoundPlayer.Init`) | `Init(EFT.BifacialTransform)` | postfix (`InitPostfix`, default priority, honours `__runOriginal`) | Preload weapon sounds |
+
+- Why this target: every weapon path reaches it once per component init (`FirearmController.InitSoundPlayer` for the local player and bots, `ObservedPlayerHandsController.CreateObjectItem` for observed players and Fika, the underbarrel container). It runs before `FirearmController.InitSoundPlayer` assigns `IsSilenced`, so silenced and unsilenced banks are both loaded. The method is non-generic.
+- Reflected fields (resolved in `Resolve`; a missing or differently typed one throws `MissingFieldException` with the full name; each read through a cached `AccessTools.FieldRefAccess<object, object>`):
+  - `WeaponSoundPlayer`: public `Body`, `Tail`, `Doublet`, `BodySilenced`, `TailSilenced`, `DoubletSilenced` (all `EFT.SoundBank`); private `_aimingSoundsBank` (`Audio.Data.SoundBankWithSettings`) and `_verticalMountSounds` (`EFT.SoundBank`).
+  - `BaseSoundPlayer`: public `AdditionalSounds` (`List<BaseSoundPlayer.SoundElement>`); `SoundElement.SoundClips` (`AudioClip[]`).
+  - `EFT.SoundBank.Environments` (`EFT.EnvironmentVariety[]`), `EnvironmentVariety.Clips` (`EFT.DistanceVarity[]`), `DistanceVarity.Clips` (`AudioClip[]`); `SoundBankWithSettings.Clips` (`List<AudioClip>`). The element types are looked up from the field types, not by name.
+- Traversal does not allocate: the element types are classes, so their arrays are read as `object[]`; `AdditionalSounds` is read through `IList`. Each clip costs `Prepare` (field read plus up to three byte reads) and one `loadState` icall; a clip that is not `Unloaded` is skipped. Pooled components that are re-initialised repeat this walk and find everything loaded.
+- Debug (Debug / Logging only): counters of weapons initialised, clips seen and clips queued, a summary line at most every 10 s, and one rate-limited sample per 2 s with the component's GameObject name, its clip count and how many were newly queued.
+- UNVERIFIED in game: that the explicit `AudioClip.LoadAudioData()` is asynchronous after the flag is set (the KB note derives the async flag of `LoadBaseSound` from the tracker/stream bits, not `+0x5d`; the plays' load path is the same call, but that is not traced for an explicit load). If it turns out synchronous, the stall moves from the first shot to the weapon draw.
+
 ## Memory diagnostics (`InGameMemoryManagement`, `MemoryTranspiler`, `PolicyHooks.MeasureMemory`)
 
 | Target | Members | Kinds | Feature |

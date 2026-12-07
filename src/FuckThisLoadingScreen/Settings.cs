@@ -36,6 +36,8 @@ namespace FuckThisLoadingScreen
 
         internal static ConfigEntry<bool> LargerReaderBatches;
         internal static ConfigEntry<int> ReaderBatchSize;
+        internal static ConfigEntry<bool> LoadClipsInBackground;
+        internal static ConfigEntry<bool> PreloadWeaponSounds;
 
         internal static ConfigEntry<bool> SynchronizeDecalResults;
         internal static ConfigEntry<bool> ResyncDecalTextureArrays;
@@ -122,6 +124,15 @@ namespace FuckThisLoadingScreen
                 Describe(AudioCategory, "Reader batch size", 90,
                     "Audio records per coroutine batch (native: 300). Larger batches can lengthen main-thread slices. Applies on next raid.",
                     new AcceptableValueRange<int>(300, 4800)));
+            LoadClipsInBackground = config.Bind("Audio", "Background Clip Loading", true,
+                Describe(AudioCategory, "Background clip loading", 80,
+                    "Playing a sound that has not been loaded yet no longer stalls the game: EFT loads and decodes such a sound on the main thread " +
+                    "(1-4 ms per sound, mostly in fights and bot speech). With this on, the sound loads in the background instead, so the first play of a " +
+                    "sound that is not loaded yet may start a frame or more later. Also needs Enabled. Restart required."));
+            PreloadWeaponSounds = config.Bind("Audio", "Preload Weapon Sounds", true,
+                Describe(AudioCategory, "Preload weapon sounds", 70,
+                    "Loads a weapon's sounds in the background when it is drawn (also bots' and other players' weapons), so its first shots are not delayed. " +
+                    "Uses some memory per weapon type in the raid. Requires Background Clip Loading. Restart required."));
 
             SynchronizeDecalResults = config.Bind("Mip Streaming", "Synchronize Decal Results", true,
                 Describe(MipStreamingCategory, "Synchronize decal results", 100,

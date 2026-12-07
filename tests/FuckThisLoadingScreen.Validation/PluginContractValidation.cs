@@ -27,6 +27,8 @@ internal static class PluginContractValidation
         ["Scenes|Scene In-Flight Limit"] = "3. Scenes",
         ["Audio|Larger Reader Batches"] = "4. Audio",
         ["Audio|Reader Batch Size"] = "4. Audio",
+        ["Audio|Background Clip Loading"] = "4. Audio",
+        ["Audio|Preload Weapon Sounds"] = "4. Audio",
         ["Mip Streaming|Synchronize Decal Results"] = "5. Mip Streaming",
         ["Mip Streaming|Resync Decal Texture Arrays"] = "5. Mip Streaming",
         ["Mip Streaming|Release Icon Mip Requests"] = "5. Mip Streaming",

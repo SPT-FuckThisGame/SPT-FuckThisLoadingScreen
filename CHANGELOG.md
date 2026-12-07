@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.0
+
+### Added
+
+- **Background Clip Loading** (Audio, on by default). Playing a sound whose data is
+  not loaded yet makes EFT load and decode the whole clip on the main thread
+  (1–4 ms per clip in traces, mostly in fights through weapon reverb tails and in bot
+  speech). FTLS now sets Unity's native `loadInBackground` flag on a clip right
+  before it is played, so that load runs on a background thread. The first play of
+  such a sound may start a frame or more later. Clips Unity treats as tracked music,
+  and clips already loaded or loading, are left alone. Restart required. With
+  **Debug / Logging** the plugin writes counters of flagged clips and of plays that
+  met an unloaded or loading clip, plus rate-limited samples with the clip name.
+- **Preload Weapon Sounds** (Audio, on by default; requires Background Clip Loading).
+  When EFT initialises a weapon's sound player (when a weapon is drawn, also for
+  bots and other players), FTLS queues the background load of all of that weapon's
+  sounds (gunshots, tails, silenced variants, mechanical sounds, aiming and mount
+  sounds), so its first shots do not meet unloaded sounds. Uses some memory per
+  weapon type in the raid. Restart required. With **Debug / Logging** the plugin
+  counts weapons and queued sounds and writes rate-limited samples.
+
 ## 1.2.0
 
 ### Added
