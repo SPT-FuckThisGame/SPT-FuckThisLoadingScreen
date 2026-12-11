@@ -1,4 +1,4 @@
-# Archived - folded into (EngineFixes)[https://github.com/odt1/SPT-EngineFixes/]
+# Archived - folded into [EngineFixes](https://github.com/odt1/SPT-EngineFixes/)
 
 # FuckThisLoadingScreen
 
