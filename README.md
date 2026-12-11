@@ -1,3 +1,5 @@
+# Archived - folded into (EngineFixes)[https://github.com/odt1/SPT-EngineFixes/]
+
 # FuckThisLoadingScreen
 
 **FTLS** reduces avoidable work and waiting during raid loading in SPT 4.1, plus
